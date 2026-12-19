@@ -14,7 +14,7 @@ public class LimbController : MonoBehaviour
 
     private Rigidbody body;
 
-    public bool IsDisabled { get; private set; }
+    public PuppetRunner PuppetRunner => puppetRunner;
 
     private void Awake()
     {
@@ -23,7 +23,7 @@ public class LimbController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (IsDisabled)
+        if (puppetRunner.IsDead)
         {
             return;
         }
@@ -37,10 +37,5 @@ public class LimbController : MonoBehaviour
         Vector3 springForce = displacement * strength - relativeVelocity * damping;
 
         body.AddForce(springForce, ForceMode.Acceleration);
-    }
-
-    public void DisableLimb()
-    {
-        IsDisabled = true;
     }
 }
