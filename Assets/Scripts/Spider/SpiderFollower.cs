@@ -14,6 +14,10 @@ public class SpiderFollower : MonoBehaviour
     [SerializeField] private float tiltAmount = 25f;
     [SerializeField] private float yawAmount = 35f;
 
+    [Header("Animator")]
+    [SerializeField] private Animator _animator;
+    [SerializeField] private float animatorSpeedMultiplier = 0.5f;
+
     private Vector3 neutralOffset;
     private float lateralOffset;
     private PuppetRunner puppetRunner;
@@ -51,18 +55,23 @@ public class SpiderFollower : MonoBehaviour
         {
             float horizontalInput = (keyboard.rightArrowKey.isPressed ? 1f : 0f)
                 - (keyboard.leftArrowKey.isPressed ? 1f : 0f);
+
             float newLateralOffset = Mathf.Clamp(
                 lateralOffset + horizontalInput * lateralSpeed * Time.deltaTime,
                 -maxLateralOffset,
                 maxLateralOffset
             );
+
             float lateralMovement = newLateralOffset - lateralOffset;
             lateralOffset = newLateralOffset;
+
             if (puppetRunner != null)
             {
                 puppetRunner.QueueLateralMovement(lateralMovement);
             }
         }
+
+        Vector3 previousPosition = transform.position;
 
         Vector3 targetPosition = new Vector3(
             puppet.position.x + followOffset.x + (puppetRunner == null ? lateralOffset : 0f),
@@ -72,14 +81,28 @@ public class SpiderFollower : MonoBehaviour
 
         transform.position = Vector3.Lerp(transform.position, targetPosition, followSpeed * Time.deltaTime);
 
+        // Calcula la velocidad real de movimiento de la araña.
+        float movementSpeed = Vector3.Distance(previousPosition, transform.position) / Time.deltaTime;
+
+        if (_animator != null)
+        {
+            _animator.speed = movementSpeed * animatorSpeedMultiplier;
+        }
+
         Vector3 pull = GetLimbsAverageOffset() - neutralOffset;
-        Quaternion targetRotation = Quaternion.Euler(pull.y * tiltAmount, pull.x * yawAmount, -pull.x * tiltAmount);
+        Quaternion targetRotation = Quaternion.Euler(
+            pull.y * tiltAmount,
+            pull.x * yawAmount,
+            -pull.x * tiltAmount
+        );
+
         transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotateSpeed * Time.deltaTime);
     }
 
     private Vector3 GetLimbsAverageOffset()
     {
         Vector3 sum = Vector3.zero;
+
         for (int i = 0; i < trackedLimbs.Length; i++)
         {
             sum += trackedLimbs[i].position - puppet.position;
@@ -88,4 +111,3 @@ public class SpiderFollower : MonoBehaviour
         return sum / trackedLimbs.Length;
     }
 }
-
