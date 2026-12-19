@@ -16,6 +16,23 @@ public class SpiderFollower : MonoBehaviour
 
     private Vector3 neutralOffset;
     private float lateralOffset;
+    private PuppetRunner puppetRunner;
+
+    public void SetPuppet(Transform puppetTransform)
+    {
+        puppet = puppetTransform;
+    }
+
+    public void SetRunner(PuppetRunner runner)
+    {
+        puppetRunner = runner;
+    }
+
+    public void SetTrackedLimbs(Transform[] limbs)
+    {
+        trackedLimbs = limbs;
+        neutralOffset = GetLimbsAverageOffset();
+    }
 
     private void Start()
     {
@@ -24,20 +41,31 @@ public class SpiderFollower : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (puppet == null || trackedLimbs == null || trackedLimbs.Length == 0)
+        {
+            return;
+        }
+
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null)
         {
             float horizontalInput = (keyboard.rightArrowKey.isPressed ? 1f : 0f)
                 - (keyboard.leftArrowKey.isPressed ? 1f : 0f);
-            lateralOffset = Mathf.Clamp(
+            float newLateralOffset = Mathf.Clamp(
                 lateralOffset + horizontalInput * lateralSpeed * Time.deltaTime,
                 -maxLateralOffset,
                 maxLateralOffset
             );
+            float lateralMovement = newLateralOffset - lateralOffset;
+            lateralOffset = newLateralOffset;
+            if (puppetRunner != null)
+            {
+                puppetRunner.QueueLateralMovement(lateralMovement);
+            }
         }
 
         Vector3 targetPosition = new Vector3(
-            puppet.position.x + followOffset.x + lateralOffset,
+            puppet.position.x + followOffset.x + (puppetRunner == null ? lateralOffset : 0f),
             ceilingHeight,
             puppet.position.z + followOffset.z
         );

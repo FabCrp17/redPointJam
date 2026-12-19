@@ -28,7 +28,7 @@ public class Obstacle : MonoBehaviour
         }
 
         limbContacts.Add(limb, 1);
-        limb.GetComponent<LimbController>().PuppetRunner.RegisterLimbContact(limb);
+        limb.PuppetRunner.RegisterLimbContact(limb);
     }
 
     private void OnTriggerExit(Collider other)
@@ -42,7 +42,7 @@ public class Obstacle : MonoBehaviour
         if (colliderContactCount <= 1)
         {
             limbContacts.Remove(limb);
-            limb.GetComponent<LimbController>().PuppetRunner.UnregisterLimbContact(limb);
+            limb.PuppetRunner.UnregisterLimbContact(limb);
         }
         else
         {
@@ -54,7 +54,7 @@ public class Obstacle : MonoBehaviour
     {
         foreach (LimbHealth limb in limbContacts.Keys)
         {
-            limb.GetComponent<LimbController>().PuppetRunner.UnregisterLimbContact(limb);
+            limb.PuppetRunner.UnregisterLimbContact(limb);
         }
 
         limbContacts.Clear();

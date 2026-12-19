@@ -1,16 +1,26 @@
 using UnityEngine;
 
-[RequireComponent(typeof(LimbController))]
 public class LimbHealth : MonoBehaviour
 {
     [SerializeField] private float hitCooldown = 0.5f;
 
-    private LimbController limbController;
+    private PuppetRunner puppetRunner;
     private float nextHitTime;
+
+    public PuppetRunner PuppetRunner => puppetRunner;
 
     private void Awake()
     {
-        limbController = GetComponent<LimbController>();
+        LimbController limbController = GetComponent<LimbController>();
+        if (limbController != null)
+        {
+            puppetRunner = limbController.PuppetRunner;
+        }
+    }
+
+    public void Initialize(PuppetRunner runner)
+    {
+        puppetRunner = runner;
     }
 
     private void OnTriggerEnter(Collider other)
@@ -31,7 +41,10 @@ public class LimbHealth : MonoBehaviour
         }
 
         nextHitTime = Time.time + hitCooldown;
-        limbController.PuppetRunner.ApplyLimbHit();
+        if (puppetRunner != null)
+        {
+            puppetRunner.ApplyLimbHit();
+        }
     }
 }
 
