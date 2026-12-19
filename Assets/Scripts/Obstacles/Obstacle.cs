@@ -5,13 +5,7 @@ public class Obstacle : MonoBehaviour
 {
     private readonly Dictionary<LimbHealth, int> limbContacts = new Dictionary<LimbHealth, int>();
 
-    private void Awake()
-    {
-        foreach (Collider obstacleCollider in GetComponentsInChildren<Collider>())
-        {
-            obstacleCollider.isTrigger = true;
-        }
-    }
+    
 
     private void OnTriggerEnter(Collider other)
     {

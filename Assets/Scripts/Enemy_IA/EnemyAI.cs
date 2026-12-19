@@ -1,35 +1,54 @@
-
 using UnityEngine;
 
 public class EnemyAI : MonoBehaviour
 {
     [Header("Configuración del enemigo")]
     public Transform player;
-    public float speed = 5f;
+    public PuppetRunner puppetRunner;
 
+    [Range(0f, 1f)]
+    public float speedMultiplier = 0.95f;
+
+    [Header("Persecución")]
+    public float maxDistance = 10f;
+    public float extraAcceleration = 3f;
+    public float maxExtraSpeed = 10f;
+
+    private float extraSpeed = 0f;
     private bool atrapado = false;
 
     void Update()
     {
-        // Si el enemigo atrapó al jugador,
-        // deja de moverse.
-        if (atrapado || player == null)
+        if (atrapado || player == null || puppetRunner == null)
             return;
 
-        // Calculamos la dirección hacia el jugador.
         Vector3 direction = player.position - transform.position;
-
-        // Evitamos modificar la altura del enemigo.
         direction.y = 0f;
 
-        // Normalizamos la dirección para mantener
-        // una velocidad constante.
+        float distance = direction.magnitude;
+
+        if (distance > maxDistance)
+        {
+            extraSpeed = Mathf.Min(
+                extraSpeed + extraAcceleration * Time.deltaTime,
+                maxExtraSpeed
+            );
+        }
+        else
+        {
+            extraSpeed = Mathf.MoveTowards(
+                extraSpeed,
+                0f,
+                extraAcceleration * Time.deltaTime
+            );
+        }
+
         direction.Normalize();
 
-        // Movemos al enemigo hacia el jugador.
+        float speed = puppetRunner.BaseSpeed * speedMultiplier + extraSpeed;
+
         transform.position += direction * speed * Time.deltaTime;
 
-        // El enemigo mira hacia el jugador.
         if (direction != Vector3.zero)
         {
             transform.rotation = Quaternion.LookRotation(direction);
@@ -38,12 +57,9 @@ public class EnemyAI : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        // Comprobamos si el enemigo tocó al jugador.
         if (other.CompareTag("Player"))
         {
             atrapado = true;
-
-            // Activamos la pantalla de derrota.
             GameManager.instance.GameOver();
         }
     }

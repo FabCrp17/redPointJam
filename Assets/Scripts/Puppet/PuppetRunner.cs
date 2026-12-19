@@ -12,6 +12,7 @@ public class PuppetRunner : MonoBehaviour
     [SerializeField] private float speedLossPerHit = 1f;
     [SerializeField] private float minimumSpeed = 1f;
     [SerializeField] private float speedRestoreDelay = 2f;
+    public float BaseSpeed { get; private set; }
 
     private readonly Dictionary<LimbHealth, int> limbObstacleContacts = new Dictionary<LimbHealth, int>();
     private Rigidbody body;
@@ -19,6 +20,16 @@ public class PuppetRunner : MonoBehaviour
     private Rigidbody[] ragdollBodies;
     private float speedRestoreTimer;
     private float pendingLateralMovement;
+
+    [Header("Ragdoll References")]
+    [SerializeField] private Transform ragdollRoot;
+    [SerializeField] private Transform oldLimbsRoot;
+
+    [Header("Limb Rigidbody Targets")]
+    [SerializeField] private Rigidbody leftHand;
+    [SerializeField] private Rigidbody rightHand;
+    [SerializeField] private Rigidbody leftFoot;
+    [SerializeField] private Rigidbody rightFoot;
 
     public float CurrentSpeed { get; private set; }
     public Vector3 Velocity => Vector3.forward * CurrentSpeed;
@@ -36,6 +47,7 @@ public class PuppetRunner : MonoBehaviour
     private void Start()
     {
         CurrentSpeed = startSpeed;
+        BaseSpeed = startSpeed;
     }
 
     private void FixedUpdate()
@@ -45,13 +57,11 @@ public class PuppetRunner : MonoBehaviour
             return;
         }
 
+        BaseSpeed = Mathf.Min(BaseSpeed + acceleration * Time.fixedDeltaTime, maxSpeed);
+
         if (speedRestoreTimer > 0f)
         {
             speedRestoreTimer -= Time.fixedDeltaTime;
-            if (speedRestoreTimer <= 0f)
-            {
-                CurrentSpeed = maxSpeed;
-            }
         }
         else
         {
@@ -61,6 +71,7 @@ public class PuppetRunner : MonoBehaviour
         Vector3 movement = Velocity * Time.fixedDeltaTime + Vector3.right * pendingLateralMovement;
         pendingLateralMovement = 0f;
         body.MovePosition(body.position + movement);
+
         if (ragdollBody != null)
         {
             ragdollBody.MovePosition(ragdollBody.position + movement);
@@ -140,54 +151,55 @@ public class PuppetRunner : MonoBehaviour
 
     private void ConfigureRagdoll()
     {
-        GameObject ragdollObject = GameObject.Find("puppet");
-        if (ragdollObject == null)
+        if (ragdollRoot == null || oldLimbsRoot == null)
         {
-            Debug.LogWarning("Ragdoll model 'puppet' was not found; using the test puppet.", this);
+            Debug.LogError("Ragdoll Root or Old Limbs Root is not assigned.", this);
             return;
         }
 
-        CharacterJoint[] ragdollJoints = FindObjectsOfType<CharacterJoint>(true);
-        Rigidbody[] allBodies = FindObjectsOfType<Rigidbody>(true);
+        CharacterJoint[] ragdollJoints = ragdollRoot.GetComponentsInChildren<CharacterJoint>(true);
+        Rigidbody[] allBodies = ragdollRoot.GetComponentsInChildren<Rigidbody>(true);
+
         ragdollBodies = GetBodiesConnectedByJoints(ragdollJoints);
         ragdollBody = FindCentralRigidbody(allBodies, ragdollJoints);
-        if (ragdollBody == null)
-        {
-            Debug.LogError($"Could not find a central ragdoll Rigidbody. Found {ragdollJoints.Length} CharacterJoints and {ragdollBodies.Length} connected Rigidbody components.", ragdollObject);
-            ragdollBodies = null;
-            return;
-        }
 
-        ragdollBodies = GetBodiesConnectedByJoints(ragdollJoints);
-        if (ragdollBodies.Length == 0)
+        if (ragdollBody == null || ragdollBodies.Length == 0)
         {
-            Debug.LogError("Ragdoll CharacterJoints are not connected to any Rigidbody components.", ragdollObject);
-            ragdollBody = null;
-            return;
-        }
-
-        Transform oldLimbsRoot = GameObject.Find("PuppetLimbs")?.transform;
-        if (oldLimbsRoot == null)
-        {
-            Debug.LogError("PuppetLimbs test setup was not found; cannot transfer limb controls.", this);
-            ragdollBodies = null;
+            Debug.LogError("Could not find a valid ragdoll Rigidbody setup.", ragdollRoot);
             return;
         }
 
         string[] limbNames = { "LeftArm", "RightArm", "LeftLeg", "RightLeg" };
-        string[] ragdollBoneNames = { "hand.L", "hand.R", "foot.L", "foot.R" };
-        Transform[] trackedLimbs = new Transform[limbNames.Length];
-        LimbController[] controllers = new LimbController[limbNames.Length];
-        Rigidbody[] limbBodies = new Rigidbody[limbNames.Length];
+
+        Rigidbody[] limbBodies =
+        {
+        leftHand,
+        rightHand,
+        leftFoot,
+        rightFoot
+    };
+
+        Transform[] trackedLimbs = new Transform[4];
+        LimbController[] controllers = new LimbController[4];
 
         for (int i = 0; i < limbNames.Length; i++)
         {
             Transform oldLimb = oldLimbsRoot.Find(limbNames[i]);
-            limbBodies[i] = FindRigidbodyInScene(ragdollBoneNames[i]);
-            controllers[i] = oldLimb != null ? oldLimb.GetComponent<LimbController>() : null;
-            if (oldLimb == null || limbBodies[i] == null || controllers[i] == null)
+
+            controllers[i] = oldLimb != null
+                ? oldLimb.GetComponent<LimbController>()
+                : null;
+
+            if (oldLimb == null || controllers[i] == null || limbBodies[i] == null)
             {
-                Debug.LogError($"Could not connect {limbNames[i]} to ragdoll bone {ragdollBoneNames[i]}.", ragdollObject);
+                Debug.LogError($"Missing reference for {limbNames[i]}.", this);
+                ragdollBodies = null;
+                return;
+            }
+
+            if (!limbBodies[i].transform.IsChildOf(ragdollRoot))
+            {
+                Debug.LogError($"{limbNames[i]} Rigidbody is not inside the assigned Ragdoll Root.", limbBodies[i]);
                 ragdollBodies = null;
                 return;
             }
@@ -195,18 +207,22 @@ public class PuppetRunner : MonoBehaviour
             trackedLimbs[i] = limbBodies[i].transform;
         }
 
-        ragdollObject.transform.position += transform.position - ragdollBody.position;
+        ragdollRoot.position += transform.position - ragdollBody.position;
+
         foreach (Rigidbody ragdollPart in ragdollBodies)
         {
-            ragdollPart.useGravity = false;
-            ragdollPart.isKinematic = ragdollPart == ragdollBody;
+            //ragdollPart.useGravity = false;
+            //ragdollPart.isKinematic = ragdollPart == ragdollBody;
         }
+
         ragdollBody.interpolation = RigidbodyInterpolation.Interpolate;
 
         for (int i = 0; i < limbNames.Length; i++)
         {
             Transform oldLimb = oldLimbsRoot.Find(limbNames[i]);
+
             Vector3 positionOffset = limbBodies[i].position - oldLimb.position;
+
             controllers[i].ConfigureTarget(this, limbBodies[i], positionOffset);
 
             Rigidbody oldBody = oldLimb.GetComponent<Rigidbody>();
@@ -221,12 +237,14 @@ public class PuppetRunner : MonoBehaviour
             {
                 limbHealth = limbBodies[i].gameObject.AddComponent<LimbHealth>();
             }
+
             limbHealth.Initialize(this);
 
             foreach (Collider oldCollider in oldLimb.GetComponentsInChildren<Collider>(true))
             {
                 oldCollider.enabled = false;
             }
+
             foreach (Renderer oldRenderer in oldLimb.GetComponentsInChildren<Renderer>(true))
             {
                 oldRenderer.enabled = false;
@@ -268,7 +286,7 @@ public class PuppetRunner : MonoBehaviour
             }
         }
 
-        Debug.Log("Ragdoll connected to runner and limb controls.", ragdollObject);
+        Debug.Log("Ragdoll connected to runner and limb controls.", ragdollRoot);
     }
 
     private static Rigidbody[] GetBodiesConnectedByJoints(CharacterJoint[] joints)
@@ -318,45 +336,7 @@ public class PuppetRunner : MonoBehaviour
         return centralBody;
     }
 
-    private Rigidbody FindRigidbodyInScene(string boneName)
-    {
-        Transform bone = FindTransformInScene(boneName);
-        if (bone == null)
-        {
-            return null;
-        }
+    
 
-        Rigidbody body = bone.GetComponent<Rigidbody>();
-        if (body != null)
-        {
-            return body;
-        }
-
-        float closestDistance = float.PositiveInfinity;
-        Rigidbody closestBody = null;
-        foreach (Rigidbody candidate in ragdollBodies)
-        {
-            float distance = (candidate.worldCenterOfMass - bone.position).sqrMagnitude;
-            if (distance < closestDistance)
-            {
-                closestDistance = distance;
-                closestBody = candidate;
-            }
-        }
-
-        return closestBody;
-    }
-
-    private static Transform FindTransformInScene(string objectName)
-    {
-        foreach (Transform child in FindObjectsOfType<Transform>(true))
-        {
-            if (child.name == objectName)
-            {
-                return child;
-            }
-        }
-
-        return null;
-    }
+    
 }
