@@ -22,35 +22,35 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad69066d4de6f384dbcdecf2495a85c1, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.056691665
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad69066d4de6f384dbcdecf2495a85c1, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.420257
+      value: 0.41485205
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad69066d4de6f384dbcdecf2495a85c1, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.048723772
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad69066d4de6f384dbcdecf2495a85c1, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0.90432084
+      value: -0.90988886
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad69066d4de6f384dbcdecf2495a85c1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
-      value: -177.68
+      value: 180
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad69066d4de6f384dbcdecf2495a85c1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: -230.018
+      value: 130.98
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad69066d4de6f384dbcdecf2495a85c1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
-      value: 368.25702
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: ad69066d4de6f384dbcdecf2495a85c1, type: 3}
       propertyPath: m_Name
-      value: Jaula_Cubica_2
+      value: cage_cubic_01
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
