@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -9,50 +8,85 @@ public class GameManager : MonoBehaviour
     [Header("Interfaz de derrota")]
     public GameObject gameOverPanel;
 
-    private bool gameEnded = false;
+    private bool gameEnded;
 
-    void Awake()
+    private void Awake()
     {
-        // Configuramos el Singleton.
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
         instance = this;
     }
 
-    void Start()
+    private void Start()
     {
-        // Ocultamos la pantalla de derrota al iniciar.
-        gameOverPanel.SetActive(false);
+        if (gameOverPanel != null)
+        {
+            gameOverPanel.SetActive(false);
+        }
+    }
 
+    public void BeginRun()
+    {
+        gameEnded = false;
         Time.timeScale = 1f;
+        if (gameOverPanel != null)
+        {
+            gameOverPanel.SetActive(false);
+        }
     }
 
     public void GameOver()
     {
         if (gameEnded)
+        {
             return;
+        }
 
         gameEnded = true;
+        Time.timeScale = 0f;
+        if (gameOverPanel != null)
+        {
+            gameOverPanel.SetActive(true);
+        }
 
-        // Mostramos la pantalla de derrota.
-        gameOverPanel.SetActive(true);
+        GameUIController uiController = FindFirstObjectByType<GameUIController>();
+        if (uiController == null)
+        {
+            Debug.LogError("Game Over was triggered but no GameUIController is present in the scene.", this);
+            return;
+        }
 
-        // Pausamos el juego.
-        //Time.timeScale = 0f;
+        uiController.ShowGameOver();
     }
 
     public void RestartGame()
     {
-        // Restauramos el tiempo.
         Time.timeScale = 1f;
+        GameUIController uiController = FindFirstObjectByType<GameUIController>();
+        if (uiController != null)
+        {
+            uiController.RestartGame();
+            return;
+        }
 
-        // Recargamos la escena actual.
-        SceneManager.LoadScene(
-            SceneManager.GetActiveScene().buildIndex
-        );
+        LoadCurrentScene();
     }
 
     public void QuitGame()
     {
-        // Cerramos el juego.
+        Time.timeScale = 1f;
         Application.Quit();
     }
+
+    private void LoadCurrentScene()
+    {
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+
+
 }
