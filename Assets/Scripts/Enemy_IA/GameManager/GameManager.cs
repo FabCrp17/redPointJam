@@ -8,6 +8,7 @@ public class GameManager : MonoBehaviour
 
     [Header("Interfaz de derrota")]
     public GameObject gameOverPanel;
+    public GameObject hud;
 
     private bool gameEnded = false;
 
@@ -21,6 +22,7 @@ public class GameManager : MonoBehaviour
     {
         // Ocultamos la pantalla de derrota al iniciar.
         gameOverPanel.SetActive(false);
+        hud.SetActive(true);
 
         Time.timeScale = 1f;
     }
@@ -34,6 +36,7 @@ public class GameManager : MonoBehaviour
 
         // Mostramos la pantalla de derrota.
         gameOverPanel.SetActive(true);
+        hud.SetActive(false);
 
         // Pausamos el juego.
         //Time.timeScale = 0f;
