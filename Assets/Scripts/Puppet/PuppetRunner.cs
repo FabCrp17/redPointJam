@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(Rigidbody))]
 public class PuppetRunner : MonoBehaviour
@@ -12,6 +13,8 @@ public class PuppetRunner : MonoBehaviour
     [SerializeField] private float speedLossPerHit = 1f;
     [SerializeField] private float minimumSpeed = 1f;
     [SerializeField] private float speedRestoreDelay = 2f;
+    [SerializeField] private Vector3 frontCameraLocalPosition = new Vector3(0f, 1.8f, 6f);
+    [SerializeField] private Vector3 frontCameraLocalRotation = new Vector3(8f, 180f, 0f);
     public float BaseSpeed { get; private set; }
 
     private readonly Dictionary<LimbHealth, int> limbObstacleContacts = new Dictionary<LimbHealth, int>();
@@ -20,6 +23,10 @@ public class PuppetRunner : MonoBehaviour
     private Rigidbody[] ragdollBodies;
     private float speedRestoreTimer;
     private float pendingLateralMovement;
+    private Camera gameplayCamera;
+    private Vector3 defaultCameraLocalPosition;
+    private Quaternion defaultCameraLocalRotation;
+    private bool isFrontCameraActive;
 
     [Header("Ragdoll References")]
     [SerializeField] private Transform ragdollRoot;
@@ -41,6 +48,7 @@ public class PuppetRunner : MonoBehaviour
         body.isKinematic = true;
         body.useGravity = false;
         body.interpolation = RigidbodyInterpolation.Interpolate;
+        ConfigureCamera();
         ConfigureRagdoll();
     }
 
@@ -48,6 +56,30 @@ public class PuppetRunner : MonoBehaviour
     {
         CurrentSpeed = startSpeed;
         BaseSpeed = startSpeed;
+    }
+
+    private void Update()
+    {
+        if (Keyboard.current != null && Keyboard.current.sKey.wasPressedThisFrame)
+        {
+            isFrontCameraActive = !isFrontCameraActive;
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (gameplayCamera == null)
+        {
+            return;
+        }
+
+        Transform cameraTransform = gameplayCamera.transform;
+        cameraTransform.localPosition = isFrontCameraActive
+            ? frontCameraLocalPosition
+            : defaultCameraLocalPosition;
+        cameraTransform.localRotation = isFrontCameraActive
+            ? Quaternion.Euler(frontCameraLocalRotation)
+            : defaultCameraLocalRotation;
     }
 
     private void FixedUpdate()
@@ -147,6 +179,19 @@ public class PuppetRunner : MonoBehaviour
             }
         }
         Debug.Log("Puppet is dead.", this);
+    }
+
+    private void ConfigureCamera()
+    {
+        gameplayCamera = Camera.main;
+        if (gameplayCamera == null)
+        {
+            Debug.LogWarning("Main Camera was not found; camera toggle is unavailable.", this);
+            return;
+        }
+
+        defaultCameraLocalPosition = gameplayCamera.transform.localPosition;
+        defaultCameraLocalRotation = gameplayCamera.transform.localRotation;
     }
 
     private void ConfigureRagdoll()
