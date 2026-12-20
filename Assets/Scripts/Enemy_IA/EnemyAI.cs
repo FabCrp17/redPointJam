@@ -60,6 +60,7 @@ public class EnemyAI : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             atrapado = true;
+            puppetRunner.Die();
             GameManager.instance.GameOver();
         }
     }

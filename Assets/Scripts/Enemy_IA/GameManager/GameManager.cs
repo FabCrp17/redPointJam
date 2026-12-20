@@ -36,7 +36,7 @@ public class GameManager : MonoBehaviour
         gameOverPanel.SetActive(true);
 
         // Pausamos el juego.
-        Time.timeScale = 0f;
+        //Time.timeScale = 0f;
     }
 
     public void RestartGame()
