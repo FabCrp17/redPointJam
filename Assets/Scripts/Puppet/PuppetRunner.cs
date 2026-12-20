@@ -39,6 +39,7 @@ public class PuppetRunner : MonoBehaviour
     [SerializeField] private Rigidbody rightFoot;
 
     public float CurrentSpeed { get; private set; }
+    public float DistanceTravelled { get; private set; }
     public Vector3 Velocity => Vector3.forward * CurrentSpeed;
     public bool IsDead { get; private set; }
 
@@ -100,6 +101,7 @@ public class PuppetRunner : MonoBehaviour
             CurrentSpeed = Mathf.Min(CurrentSpeed + acceleration * Time.fixedDeltaTime, maxSpeed);
         }
 
+        DistanceTravelled += CurrentSpeed * Time.fixedDeltaTime;
         Vector3 movement = Velocity * Time.fixedDeltaTime + Vector3.right * pendingLateralMovement;
         pendingLateralMovement = 0f;
         body.MovePosition(body.position + movement);

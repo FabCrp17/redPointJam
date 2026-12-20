@@ -20,11 +20,21 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
-        // Ocultamos la pantalla de derrota al iniciar.
-        gameOverPanel.SetActive(false);
-        hud.SetActive(true);
+        if (gameOverPanel != null)
+            gameOverPanel.SetActive(false);
+        if (hud != null)
+            hud.SetActive(true);
+    }
 
+    public void BeginRun()
+    {
+        gameEnded = false;
         Time.timeScale = 1f;
+
+        if (gameOverPanel != null)
+            gameOverPanel.SetActive(false);
+        if (hud != null)
+            hud.SetActive(true);
     }
 
     public void GameOver()
@@ -34,23 +44,28 @@ public class GameManager : MonoBehaviour
 
         gameEnded = true;
 
-        // Mostramos la pantalla de derrota.
-        gameOverPanel.SetActive(true);
-        hud.SetActive(false);
+        if (gameOverPanel != null)
+            gameOverPanel.SetActive(true);
+        if (hud != null)
+            hud.SetActive(false);
 
-        // Pausamos el juego.
-        //Time.timeScale = 0f;
+        GameUIController uiController = FindFirstObjectByType<GameUIController>();
+        if (uiController != null)
+            uiController.ShowGameOver();
     }
 
     public void RestartGame()
     {
-        // Restauramos el tiempo.
         Time.timeScale = 1f;
 
-        // Recargamos la escena actual.
-        SceneManager.LoadScene(
-            SceneManager.GetActiveScene().buildIndex
-        );
+        GameUIController uiController = FindFirstObjectByType<GameUIController>();
+        if (uiController != null)
+        {
+            uiController.RestartGame();
+            return;
+        }
+
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void QuitGame()
