@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -16,6 +17,7 @@ public class GameUIController : MonoBehaviour
     [SerializeField] private GameObject scoreHud;
     [SerializeField] private GameObject gameOverPanel;
     [SerializeField] private TMP_Text scoreText;
+    [SerializeField] private TMP_Text finalScoreLabelText;
     [SerializeField] private TMP_Text finalScoreText;
     [SerializeField] private TMP_FontAsset titleFont;
     [SerializeField] private TMP_FontAsset buttonFont;
@@ -52,6 +54,7 @@ public class GameUIController : MonoBehaviour
             return;
         }
 
+        ConfigurePanelTypography();
         BindButtons(mainMenuPanel.transform);
         BindButtons(pausePanel.transform);
         ConfigureGameOverButtons();
@@ -128,13 +131,18 @@ public class GameUIController : MonoBehaviour
         }
 
         gameOverPanel.SetActive(true);
+        SetFinalScoreVisible(false);
         Animator animator = gameOverPanel.GetComponent<Animator>();
         if (animator != null)
         {
             animator.enabled = true;
+            animator.updateMode = AnimatorUpdateMode.UnscaledTime;
             animator.Play("Gameover", 0, 0f);
-            animator.Update(1f);
-            animator.enabled = false;
+            StartCoroutine(ShowFinalScoreAfterJumpscare(animator));
+        }
+        else
+        {
+            SetFinalScoreVisible(true);
         }
 
         Transform animatedPanel = gameOverPanel.transform.Find("GameOverPanel");
@@ -245,8 +253,34 @@ public class GameUIController : MonoBehaviour
 
         if (gameOverPanel != null)
         {
+            Transform finalScoreLabel = gameOverPanel.transform.Find("GameOverPanel/FinalScoreLabel");
+            finalScoreLabelText = finalScoreLabel != null ? finalScoreLabel.GetComponent<TMP_Text>() : null;
             Transform finalScore = gameOverPanel.transform.Find("GameOverPanel/FinalScoreValue");
             finalScoreText = finalScore != null ? finalScore.GetComponent<TMP_Text>() : null;
+        }
+    }
+
+    private IEnumerator ShowFinalScoreAfterJumpscare(Animator animator)
+    {
+        yield return null;
+        while (animator != null && animator.enabled && animator.GetCurrentAnimatorStateInfo(0).normalizedTime < 1f)
+        {
+            yield return null;
+        }
+
+        SetFinalScoreVisible(true);
+    }
+
+    private void SetFinalScoreVisible(bool visible)
+    {
+        if (finalScoreLabelText != null)
+        {
+            finalScoreLabelText.enabled = visible;
+        }
+
+        if (finalScoreText != null)
+        {
+            finalScoreText.enabled = visible;
         }
     }
 
@@ -286,19 +320,22 @@ public class GameUIController : MonoBehaviour
         foreach (Button button in panel.GetComponentsInChildren<Button>(true))
         {
             button.onClick.RemoveAllListeners();
-            switch (button.gameObject.name)
+            string buttonName = button.gameObject.name.Replace(" ", string.Empty).Replace("_", string.Empty).ToUpperInvariant();
+            switch (buttonName)
             {
                 case "PLAY":
                     button.onClick.AddListener(StartGame);
                     break;
-                case "CONTINUAR":
+                case "RESUME":
+                case "CONTINUE":
                     button.onClick.AddListener(ResumeGame);
                     break;
-                case "MENÚ PRINCIPAL":
+                case "MAINMENU":
                     button.onClick.AddListener(ReturnToMainMenu);
                     break;
-                case "SALIR":
-                case "EXIT GAME":
+                case "EXIT":
+                case "LEAVE":
+                case "EXITGAME":
                     button.onClick.AddListener(QuitGame);
                     break;
             }
@@ -325,13 +362,38 @@ public class GameUIController : MonoBehaviour
             return;
         }
 
+        if (finalScoreLabelText != null)
+        {
+            ConfigureButtonLabel(finalScoreLabelText, 42f, LightText, buttonFont, 10f);
+            RectTransform labelRect = finalScoreLabelText.rectTransform;
+            labelRect.sizeDelta = new Vector2(800f, 70f);
+            labelRect.anchoredPosition = new Vector2(0f, 145f);
+        }
+        if (finalScoreText != null)
+        {
+            ConfigureButtonLabel(finalScoreText, 60f, LightText, buttonFont, 10f);
+            RectTransform valueRect = finalScoreText.rectTransform;
+            valueRect.sizeDelta = new Vector2(800f, 85f);
+            valueRect.anchoredPosition = new Vector2(0f, 65f);
+        }
+
         foreach (Button button in gameOverPanel.GetComponentsInChildren<Button>(true))
         {
             ConfigureButtonHover(button);
+            RectTransform buttonRect = button.GetComponent<RectTransform>();
+            if (buttonRect != null)
+            {
+                buttonRect.sizeDelta = new Vector2(360f, 100f);
+                buttonRect.anchoredPosition = new Vector2(0f,
+                    button.gameObject.name == "Button Reset" ? -55f : -175f);
+            }
+
             TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
             if (label != null)
             {
-                ConfigureButtonLabel(label, 50f, DarkRed, buttonFont);
+                label.text = button.gameObject.name == "Button Reset" ? "RESTART" : "EXIT GAME";
+                ConfigureButtonLabel(label, 50f, DarkRed, buttonFont, 21f);
+                label.alignment = TextAlignmentOptions.Center;
                 MenuButtonVisual visual = button.GetComponent<MenuButtonVisual>();
                 if (visual == null)
                 {
@@ -347,6 +409,7 @@ public class GameUIController : MonoBehaviour
         TMP_Text title = mainMenuPanel.GetComponentInChildren<TMP_Text>(true);
         if (title != null && title.gameObject.name == "Title")
         {
+            title.text = "SPIDER TREE";
             title.fontSize = 110f;
             title.characterSpacing = 21f;
             title.color = LightText;
@@ -419,10 +482,11 @@ public class GameUIController : MonoBehaviour
         };
     }
 
-    private static void ConfigureButtonLabel(TMP_Text label, float fontSize, Color color, TMP_FontAsset font)
+    private static void ConfigureButtonLabel(TMP_Text label, float fontSize, Color color, TMP_FontAsset font,
+        float characterSpacing = 21f)
     {
         label.fontSize = fontSize;
-        label.characterSpacing = 21f;
+        label.characterSpacing = characterSpacing;
         label.color = color;
         if (font != null)
         {
