@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -27,6 +29,8 @@ public class PuppetRunner : MonoBehaviour
     private Vector3 defaultCameraLocalPosition;
     private Quaternion defaultCameraLocalRotation;
     private bool isFrontCameraActive;
+    private bool networkSessionActive;
+    private bool networkServerAuthority;
 
     [Header("Ragdoll References")]
     [SerializeField] private Transform ragdollRoot;
@@ -42,6 +46,9 @@ public class PuppetRunner : MonoBehaviour
     public float DistanceTravelled { get; private set; }
     public Vector3 Velocity => Vector3.forward * CurrentSpeed;
     public bool IsDead { get; private set; }
+    public LimbController[] LimbControllers { get; private set; }
+    public bool IsNetworkSession => networkSessionActive;
+    public bool IsNetworkAuthority => !networkSessionActive || networkServerAuthority;
 
     private void Awake()
     {
@@ -85,7 +92,7 @@ public class PuppetRunner : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (IsDead)
+        if ((networkSessionActive && !networkServerAuthority) || IsDead)
         {
             return;
         }
@@ -114,7 +121,7 @@ public class PuppetRunner : MonoBehaviour
 
     public void QueueLateralMovement(float distance)
     {
-        if (!IsDead)
+        if (!IsDead && IsNetworkAuthority)
         {
             pendingLateralMovement += distance;
         }
@@ -122,7 +129,7 @@ public class PuppetRunner : MonoBehaviour
 
     public void ApplyLimbHit()
     {
-        if (IsDead)
+        if ((networkSessionActive && !networkServerAuthority) || IsDead)
         {
             return;
         }
@@ -133,6 +140,11 @@ public class PuppetRunner : MonoBehaviour
 
     public void RegisterLimbContact(LimbHealth limb)
     {
+        if (networkSessionActive && !networkServerAuthority)
+        {
+            return;
+        }
+
         if (limbObstacleContacts.TryGetValue(limb, out int obstacleContactCount))
         {
             limbObstacleContacts[limb] = obstacleContactCount + 1;
@@ -165,7 +177,7 @@ public class PuppetRunner : MonoBehaviour
 
     public void Die()
     {
-        if (IsDead)
+        if ((networkSessionActive && !networkServerAuthority) || IsDead)
         {
             return;
         }
@@ -254,6 +266,7 @@ public class PuppetRunner : MonoBehaviour
             trackedLimbs[i] = limbBodies[i].transform;
         }
 
+        LimbControllers = controllers;
         ragdollRoot.position += transform.position - ragdollBody.position;
 
         foreach (Rigidbody ragdollPart in ragdollBodies)
@@ -333,7 +346,48 @@ public class PuppetRunner : MonoBehaviour
             }
         }
 
+        ConfigureNetworkSync();
         Debug.Log("Ragdoll connected to runner and limb controls.", ragdollRoot);
+    }
+
+    private void ConfigureNetworkSync()
+    {
+        if (GetComponent<NetworkObject>() == null)
+        {
+            Debug.LogError("Puppet requires a NetworkObject to synchronize its movement.", this);
+            return;
+        }
+
+        if (GetComponent<NetworkTransform>() == null)
+        {
+            gameObject.AddComponent<NetworkTransform>();
+        }
+
+        foreach (Rigidbody ragdollPart in ragdollBodies)
+        {
+            if (ragdollPart.GetComponent<NetworkTransform>() == null)
+            {
+                ragdollPart.gameObject.AddComponent<NetworkTransform>();
+            }
+
+            if (ragdollPart.GetComponent<NetworkRigidbody>() == null)
+            {
+                ragdollPart.gameObject.AddComponent<NetworkRigidbody>();
+            }
+        }
+    }
+
+    public void SetNetworkSession(bool active, bool isServer)
+    {
+        networkSessionActive = active;
+        networkServerAuthority = isServer;
+    }
+
+    public void ApplyNetworkState(float distanceTravelled, float currentSpeed, bool isDead)
+    {
+        DistanceTravelled = distanceTravelled;
+        CurrentSpeed = currentSpeed;
+        IsDead = isDead;
     }
 
     private static Rigidbody[] GetBodiesConnectedByJoints(CharacterJoint[] joints)

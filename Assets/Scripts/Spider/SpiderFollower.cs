@@ -20,6 +20,7 @@ public class SpiderFollower : MonoBehaviour
 
     private Vector3 neutralOffset;
     private float lateralOffset;
+    private float networkHorizontalInput;
     private PuppetRunner puppetRunner;
 
     public void SetPuppet(Transform puppetTransform)
@@ -51,11 +52,15 @@ public class SpiderFollower : MonoBehaviour
         }
 
         Keyboard keyboard = Keyboard.current;
-        if (keyboard != null)
-        {
-            float horizontalInput = (keyboard.rightArrowKey.isPressed ? 1f : 0f)
-                - (keyboard.leftArrowKey.isPressed ? 1f : 0f);
+        float horizontalInput = puppetRunner != null && puppetRunner.IsNetworkSession
+            ? (puppetRunner.IsNetworkAuthority ? networkHorizontalInput : 0f)
+            : keyboard == null
+                ? 0f
+                : (keyboard.rightArrowKey.isPressed ? 1f : 0f)
+                    - (keyboard.leftArrowKey.isPressed ? 1f : 0f);
 
+        if (Time.deltaTime > 0f)
+        {
             float newLateralOffset = Mathf.Clamp(
                 lateralOffset + horizontalInput * lateralSpeed * Time.deltaTime,
                 -maxLateralOffset,
@@ -82,7 +87,9 @@ public class SpiderFollower : MonoBehaviour
         transform.position = Vector3.Lerp(transform.position, targetPosition, followSpeed * Time.deltaTime);
 
         // Calcula la velocidad real de movimiento de la araña.
-        float movementSpeed = Vector3.Distance(previousPosition, transform.position) / Time.deltaTime;
+        float movementSpeed = Time.deltaTime > 0f
+            ? Vector3.Distance(previousPosition, transform.position) / Time.deltaTime
+            : 0f;
 
         if (_animator != null)
         {
@@ -97,6 +104,11 @@ public class SpiderFollower : MonoBehaviour
         );
 
         transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotateSpeed * Time.deltaTime);
+    }
+
+    public void SetNetworkHorizontalInput(float horizontalInput)
+    {
+        networkHorizontalInput = horizontalInput;
     }
 
     private Vector3 GetLimbsAverageOffset()

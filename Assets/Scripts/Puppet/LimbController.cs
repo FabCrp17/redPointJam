@@ -15,6 +15,7 @@ public class LimbController : MonoBehaviour
     private Rigidbody body;
     private Rigidbody targetBody;
     private Vector3 targetPositionOffset;
+    private bool networkInputPressed;
 
     public PuppetRunner PuppetRunner => puppetRunner;
 
@@ -31,6 +32,17 @@ public class LimbController : MonoBehaviour
         body = targetBody;
     }
 
+    public bool IsActivationPressed()
+    {
+        Keyboard keyboard = Keyboard.current;
+        return keyboard != null && keyboard[activationKey].isPressed;
+    }
+
+    public void SetNetworkInputPressed(bool isPressed)
+    {
+        networkInputPressed = isPressed;
+    }
+
     private void FixedUpdate()
     {
         if (puppetRunner == null || puppetRunner.IsDead || body == null || body.isKinematic)
@@ -39,12 +51,14 @@ public class LimbController : MonoBehaviour
         }
 
         Keyboard keyboard = Keyboard.current;
-        if (keyboard == null)
+        if (!puppetRunner.IsNetworkSession && keyboard == null)
         {
             return;
         }
 
-        bool isPressed = keyboard[activationKey].isPressed;
+        bool isPressed = puppetRunner.IsNetworkSession
+            ? networkInputPressed
+            : keyboard[activationKey].isPressed;
         Transform destination = isPressed ? targetPoint : restPoint;
         float strength = isPressed ? pullForce : returnForce;
 

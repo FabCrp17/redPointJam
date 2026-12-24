@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 
 public class ObstacleSpawner : MonoBehaviour
@@ -29,6 +30,12 @@ public class ObstacleSpawner : MonoBehaviour
 
     private void Update()
     {
+        NetworkManager networkManager = NetworkManager.Singleton;
+        if (networkManager != null && networkManager.IsListening && !networkManager.IsServer)
+        {
+            return;
+        }
+
         if (useFixedDistance)
         {
             if (puppet.position.z >= nextSpawnZ - spawnDistance)

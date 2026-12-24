@@ -70,7 +70,18 @@ public class GameUIController : MonoBehaviour
 
         bool startImmediately = startImmediatelyAfterReload;
         startImmediatelyAfterReload = false;
-        if (startImmediately)
+        if (networkSessionController.IsNetworkSessionActive)
+        {
+            if (puppetRunner != null && puppetRunner.IsNetworkSession)
+            {
+                StartGame();
+            }
+            else
+            {
+                ShowMainMenu();
+            }
+        }
+        else if (startImmediately)
         {
             StartGame();
         }
@@ -117,6 +128,11 @@ public class GameUIController : MonoBehaviour
 
     public void StartGame()
     {
+        if (gameStarted)
+        {
+            return;
+        }
+
         gameStarted = true;
         isPaused = false;
         GameManager.instance.BeginRun();
@@ -171,6 +187,11 @@ public class GameUIController : MonoBehaviour
 
     public void RestartGame()
     {
+        if (networkSessionController.RestartNetworkSession())
+        {
+            return;
+        }
+
         startImmediatelyAfterReload = true;
         LoadCurrentScene();
     }
@@ -178,6 +199,7 @@ public class GameUIController : MonoBehaviour
     public void ReturnToMainMenu()
     {
         startImmediatelyAfterReload = false;
+        networkSessionController.LeaveSession();
         LoadCurrentScene();
     }
 

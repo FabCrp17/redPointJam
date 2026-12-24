@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 
 public class EnemyAI : MonoBehaviour
@@ -19,6 +20,10 @@ public class EnemyAI : MonoBehaviour
 
     void Update()
     {
+        NetworkManager networkManager = NetworkManager.Singleton;
+        if (networkManager != null && networkManager.IsListening && !networkManager.IsServer)
+            return;
+
         if (atrapado || player == null || puppetRunner == null)
             return;
 

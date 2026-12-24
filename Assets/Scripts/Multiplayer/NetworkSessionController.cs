@@ -1,9 +1,11 @@
+using System.Collections;
 using System.Net;
 using System.Net.Sockets;
 using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class NetworkSessionController : MonoBehaviour
 {
@@ -15,18 +17,31 @@ public class NetworkSessionController : MonoBehaviour
     private NetworkManager networkManager;
     private UnityTransport transport;
 
+    public bool IsNetworkSessionActive => networkManager != null && networkManager.IsListening;
+
     private void Awake()
     {
-        transport = GetComponent<UnityTransport>();
-        if (transport == null)
-        {
-            transport = gameObject.AddComponent<UnityTransport>();
-        }
-
-        networkManager = GetComponent<NetworkManager>();
+        networkManager = NetworkManager.Singleton;
         if (networkManager == null)
         {
-            networkManager = gameObject.AddComponent<NetworkManager>();
+            networkManager = FindFirstObjectByType<NetworkManager>();
+        }
+
+        if (networkManager == null)
+        {
+            GameObject networkManagerObject = new GameObject("NetworkManager");
+            DontDestroyOnLoad(networkManagerObject);
+            transport = networkManagerObject.AddComponent<UnityTransport>();
+            networkManager = networkManagerObject.AddComponent<NetworkManager>();
+        }
+        else
+        {
+            DontDestroyOnLoad(networkManager.gameObject);
+            transport = networkManager.GetComponent<UnityTransport>();
+            if (transport == null)
+            {
+                transport = networkManager.gameObject.AddComponent<UnityTransport>();
+            }
         }
 
         if (networkManager.NetworkConfig == null)
@@ -35,6 +50,7 @@ public class NetworkSessionController : MonoBehaviour
         }
 
         networkManager.NetworkConfig.NetworkTransport = transport;
+        networkManager.NetworkConfig.EnableSceneManagement = true;
     }
 
     private void OnEnable()
@@ -115,6 +131,11 @@ public class NetworkSessionController : MonoBehaviour
 
     private void OnClientConnected(ulong clientId)
     {
+        if (clientId == networkManager.LocalClientId)
+        {
+            StartCoroutine(ValidatePuppetSpawn());
+        }
+
         if (networkManager.IsServer)
         {
             SetStatus("Connected players: " + networkManager.ConnectedClientsIds.Count);
@@ -123,6 +144,73 @@ public class NetworkSessionController : MonoBehaviour
         {
             SetStatus("Connected to host.");
         }
+    }
+
+    public void OnPuppetNetworkSpawned(NetworkPuppetSync puppetSync)
+    {
+        if (!puppetSync.IsSpawned || !networkManager.IsListening)
+        {
+            return;
+        }
+
+        PuppetRunner puppetRunner = puppetSync.GetComponent<PuppetRunner>();
+        puppetRunner.SetNetworkSession(true, networkManager.IsServer);
+
+        GameUIController gameUI = FindFirstObjectByType<GameUIController>();
+        if (gameUI != null)
+        {
+            gameUI.StartGame();
+        }
+    }
+
+    public bool RestartNetworkSession()
+    {
+        if (!networkManager.IsListening)
+        {
+            return false;
+        }
+
+        if (!networkManager.IsServer)
+        {
+            SetStatus("Only the host can restart the shared game.");
+            return true;
+        }
+
+        SceneEventProgressStatus status = networkManager.SceneManager.LoadScene(
+            SceneManager.GetActiveScene().name,
+            LoadSceneMode.Single
+        );
+
+        if (status != SceneEventProgressStatus.Started)
+        {
+            Debug.LogError("The host could not start a synchronized scene reload: " + status, this);
+            SetStatus("Could not restart the shared game.");
+        }
+
+        return true;
+    }
+
+    private IEnumerator ValidatePuppetSpawn()
+    {
+        yield return new WaitForSecondsRealtime(2f);
+
+        if (!networkManager.IsListening)
+        {
+            yield break;
+        }
+
+        NetworkPuppetSync puppetSync = FindFirstObjectByType<NetworkPuppetSync>();
+        if (puppetSync != null && puppetSync.IsSpawned)
+        {
+            yield break;
+        }
+
+        NetworkObject puppetObject = FindFirstObjectByType<PuppetRunner>()?.GetComponent<NetworkObject>();
+        string objectStatus = puppetObject == null
+            ? "Puppet has no NetworkObject component."
+            : $"Puppet NetworkObject is not spawned. InScenePlaced={puppetObject.InScenePlaced}, PrefabIdHash={puppetObject.PrefabIdHash}, Scene={puppetObject.gameObject.scene.name}.";
+        Debug.LogError($"NGO did not spawn the puppet after scene synchronization. {objectStatus} Check NGO scene synchronization and the in-scene NetworkObject setup.", this);
+        SetStatus("Connected, but the puppet NetworkObject did not spawn. See Console.");
     }
 
     private void OnClientDisconnected(ulong clientId)
