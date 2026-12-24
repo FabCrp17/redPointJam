@@ -25,6 +25,7 @@ public class GameUIController : MonoBehaviour
     [SerializeField] private float distancePerPoint = 5f;
 
     private PuppetRunner puppetRunner;
+    private NetworkSessionController networkSessionController;
     private int displayedScore;
     private bool gameStarted;
     private bool isPaused;
@@ -46,6 +47,14 @@ public class GameUIController : MonoBehaviour
         if (puppetRunner == null)
         {
             puppetRunner = FindFirstObjectByType<PuppetRunner>();
+        }
+
+        networkSessionController = FindFirstObjectByType<NetworkSessionController>();
+        if (networkSessionController == null)
+        {
+            Debug.LogError("NetworkSessionController is missing from the scene.", this);
+            enabled = false;
+            return;
         }
 
         if (!ValidateSceneReferences())
@@ -324,7 +333,11 @@ public class GameUIController : MonoBehaviour
             switch (buttonName)
             {
                 case "PLAY":
-                    button.onClick.AddListener(StartGame);
+                case "HOSTGAME":
+                    button.onClick.AddListener(networkSessionController.StartHost);
+                    break;
+                case "JOINGAME":
+                    button.onClick.AddListener(networkSessionController.JoinHost);
                     break;
                 case "RESUME":
                 case "CONTINUE":
@@ -334,7 +347,11 @@ public class GameUIController : MonoBehaviour
                     button.onClick.AddListener(ReturnToMainMenu);
                     break;
                 case "EXIT":
+                    button.onClick.AddListener(QuitGame);
+                    break;
                 case "LEAVE":
+                    button.onClick.AddListener(networkSessionController.LeaveSession);
+                    break;
                 case "EXITGAME":
                     button.onClick.AddListener(QuitGame);
                     break;
