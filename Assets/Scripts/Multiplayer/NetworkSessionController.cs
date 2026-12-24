@@ -18,6 +18,7 @@ public class NetworkSessionController : MonoBehaviour
     private UnityTransport transport;
 
     public bool IsNetworkSessionActive => networkManager != null && networkManager.IsListening;
+    public bool IsHost => IsNetworkSessionActive && networkManager.IsServer;
 
     private void Awake()
     {
@@ -69,7 +70,9 @@ public class NetworkSessionController : MonoBehaviour
     {
         if (networkManager.IsListening)
         {
-            SetStatus("Already connected to a session.");
+            SetStatus(networkManager.IsServer
+                ? "Already hosting. Use START GAME to begin the run."
+                : "Waiting for the host to start the game.");
             return;
         }
 
@@ -86,6 +89,24 @@ public class NetworkSessionController : MonoBehaviour
         }
 
         SetStatus("Hosting. Share your IP address and port " + sessionPort + ".");
+        RefreshLobby();
+    }
+
+    public void StartOrBeginSession()
+    {
+        if (!networkManager.IsListening)
+        {
+            StartHost();
+            return;
+        }
+
+        if (networkManager.IsServer)
+        {
+            StartNetworkGame();
+            return;
+        }
+
+        SetStatus("Waiting for the host to start the game.");
     }
 
     public void JoinHost()
@@ -136,14 +157,7 @@ public class NetworkSessionController : MonoBehaviour
             StartCoroutine(ValidatePuppetSpawn());
         }
 
-        if (networkManager.IsServer)
-        {
-            SetStatus("Connected players: " + networkManager.ConnectedClientsIds.Count);
-        }
-        else if (clientId == networkManager.LocalClientId)
-        {
-            SetStatus("Connected to host.");
-        }
+        RefreshLobby();
     }
 
     public void OnPuppetNetworkSpawned(NetworkPuppetSync puppetSync)
@@ -159,8 +173,70 @@ public class NetworkSessionController : MonoBehaviour
         GameUIController gameUI = FindFirstObjectByType<GameUIController>();
         if (gameUI != null)
         {
-            gameUI.StartGame();
+            if (puppetSync.IsRunStarted)
+            {
+                gameUI.StartGame();
+            }
+            else
+            {
+                gameUI.ShowLobby(BuildLobbyPlayerList(), networkManager.IsServer);
+            }
         }
+    }
+
+    private void StartNetworkGame()
+    {
+        NetworkPuppetSync puppetSync = FindFirstObjectByType<NetworkPuppetSync>();
+        if (puppetSync == null || !puppetSync.IsSpawned)
+        {
+            SetStatus("The game is still preparing. Please wait.");
+            return;
+        }
+
+        puppetSync.StartRunOnServer();
+        if (puppetSync.IsRunStarted)
+        {
+            SetStatus("Game started.");
+        }
+    }
+
+    private void RefreshLobby()
+    {
+        if (!networkManager.IsListening || networkManager.ConnectedClientsIds.Count == 0)
+        {
+            return;
+        }
+
+        GameUIController gameUI = FindFirstObjectByType<GameUIController>();
+        if (gameUI != null)
+        {
+            NetworkPuppetSync puppetSync = FindFirstObjectByType<NetworkPuppetSync>();
+            if (puppetSync != null && puppetSync.IsRunStarted)
+            {
+                return;
+            }
+
+            gameUI.ShowLobby(BuildLobbyPlayerList(), networkManager.IsServer);
+        }
+    }
+
+    private string BuildLobbyPlayerList()
+    {
+        System.Text.StringBuilder playerList = new System.Text.StringBuilder("LOBBY");
+        int playerNumber = 1;
+        foreach (ulong clientId in networkManager.ConnectedClientsIds)
+        {
+            playerList.Append("\n");
+            playerList.Append(clientId == NetworkManager.ServerClientId ? "HOST" : "PLAYER ");
+            if (clientId != NetworkManager.ServerClientId)
+            {
+                playerList.Append(playerNumber);
+            }
+
+            playerNumber++;
+        }
+
+        return playerList.ToString();
     }
 
     public bool RestartNetworkSession()
@@ -219,9 +295,9 @@ public class NetworkSessionController : MonoBehaviour
         {
             SetStatus("Disconnected from host.");
         }
-        else if (networkManager.IsServer)
+        else
         {
-            SetStatus("A player disconnected. Connected players: " + networkManager.ConnectedClientsIds.Count);
+            RefreshLobby();
         }
     }
 

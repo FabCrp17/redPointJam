@@ -72,9 +72,14 @@ public class GameUIController : MonoBehaviour
         startImmediatelyAfterReload = false;
         if (networkSessionController.IsNetworkSessionActive)
         {
-            if (puppetRunner != null && puppetRunner.IsNetworkSession)
+            NetworkPuppetSync puppetSync = FindFirstObjectByType<NetworkPuppetSync>();
+            if (puppetSync != null && puppetSync.IsSpawned && puppetSync.IsRunStarted)
             {
                 StartGame();
+            }
+            else if (puppetRunner != null && puppetRunner.IsNetworkSession)
+            {
+                ShowLobby("LOBBY\nWAITING FOR PLAYERS", networkSessionController.IsHost);
             }
             else
             {
@@ -121,13 +126,114 @@ public class GameUIController : MonoBehaviour
 
             if (puppetRunner.IsDead)
             {
-                GameManager.instance.GameOver();
+                if (networkSessionController.IsNetworkSessionActive && !networkSessionController.IsHost)
+                {
+                    GameManager.instance.StopRun();
+                    ShowWaitingForHost();
+                }
+                else
+                {
+                    GameManager.instance.GameOver();
+                }
             }
+        }
+    }
+
+    public void ShowLobby(string playerList, bool isHost)
+    {
+        NetworkPuppetSync puppetSync = FindFirstObjectByType<NetworkPuppetSync>();
+        if (puppetSync != null && puppetSync.IsSpawned && puppetSync.IsRunStarted)
+        {
+            StartGame();
+            return;
+        }
+
+        gameStarted = false;
+        isPaused = false;
+        if (GameManager.instance != null)
+        {
+            GameManager.instance.StopRun();
+        }
+
+        Time.timeScale = 1f;
+        mainMenuPanel.SetActive(true);
+        pausePanel.SetActive(false);
+        scoreHud.SetActive(false);
+        if (gameOverPanel != null)
+        {
+            gameOverPanel.SetActive(false);
+        }
+
+        TMP_Text title = mainMenuPanel.GetComponentInChildren<TMP_Text>(true);
+        if (title != null)
+        {
+            title.text = isHost ? playerList : playerList + "\nWAITING FOR HOST";
+            title.fontSize = 34f;
+        }
+
+        foreach (Button button in mainMenuPanel.GetComponentsInChildren<Button>(true))
+        {
+            string buttonName = NormalizeButtonName(button.gameObject.name);
+            if (buttonName == "HOSTGAME" || buttonName == "PLAY")
+            {
+                button.gameObject.SetActive(isHost);
+                TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+                if (label != null && isHost)
+                {
+                    label.text = "START GAME";
+                }
+            }
+            else if (buttonName == "JOINGAME")
+            {
+                button.gameObject.SetActive(false);
+            }
+        }
+    }
+
+    public void ShowWaitingForHost()
+    {
+        gameStarted = false;
+        isPaused = false;
+        pausePanel.SetActive(false);
+        scoreHud.SetActive(false);
+        if (gameOverPanel != null)
+        {
+            gameOverPanel.SetActive(false);
+        }
+
+        mainMenuPanel.SetActive(true);
+        Image background = mainMenuPanel.GetComponent<Image>();
+        if (background != null)
+        {
+            Color color = background.color;
+            color.a = 0.72f;
+            background.color = color;
+        }
+
+        TMP_Text title = mainMenuPanel.GetComponentInChildren<TMP_Text>(true);
+        if (title != null)
+        {
+            title.text = "GAME OVER\nWAITING FOR HOST";
+            title.fontSize = 48f;
+            title.alignment = TextAlignmentOptions.Center;
+            title.rectTransform.anchoredPosition = Vector2.zero;
+        }
+
+        foreach (Button button in mainMenuPanel.GetComponentsInChildren<Button>(true))
+        {
+            button.gameObject.SetActive(false);
         }
     }
 
     public void StartGame()
     {
+        if (GameManager.instance == null)
+        {
+            Debug.LogError("Cannot start the game because GameManager is missing from the scene.", this);
+            return;
+        }
+
+        GameManager.instance.BeginRun();
         if (gameStarted)
         {
             return;
@@ -135,7 +241,13 @@ public class GameUIController : MonoBehaviour
 
         gameStarted = true;
         isPaused = false;
-        GameManager.instance.BeginRun();
+        Image menuBackground = mainMenuPanel.GetComponent<Image>();
+        if (menuBackground != null)
+        {
+            Color color = menuBackground.color;
+            color.a = 1f;
+            menuBackground.color = color;
+        }
         mainMenuPanel.SetActive(false);
         pausePanel.SetActive(false);
         scoreHud.SetActive(true);
@@ -156,24 +268,30 @@ public class GameUIController : MonoBehaviour
         }
 
         gameOverPanel.SetActive(true);
-        SetFinalScoreVisible(false);
-        Animator animator = gameOverPanel.GetComponent<Animator>();
-        if (animator != null)
-        {
-            animator.enabled = true;
-            animator.updateMode = AnimatorUpdateMode.UnscaledTime;
-            animator.Play("Gameover", 0, 0f);
-            StartCoroutine(ShowFinalScoreAfterJumpscare(animator));
-        }
-        else
-        {
-            SetFinalScoreVisible(true);
-        }
-
+        mainMenuPanel.SetActive(false);
         Transform animatedPanel = gameOverPanel.transform.Find("GameOverPanel");
         if (animatedPanel != null)
         {
             animatedPanel.gameObject.SetActive(true);
+        }
+
+        SetFinalScoreVisible(false);
+        Animator animator = gameOverPanel.GetComponent<Animator>();
+        int gameOverState = Animator.StringToHash("Base Layer.Gameover");
+        if (animator != null && animator.runtimeAnimatorController != null &&
+            animator.HasState(0, gameOverState))
+        {
+            animator.enabled = true;
+            animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+            animator.Rebind();
+            animator.Play(gameOverState, 0, 0f);
+            animator.Update(0f);
+            StartCoroutine(ShowFinalScoreAfterJumpscare(animator));
+        }
+        else
+        {
+            Debug.LogWarning("Game-over animation state 'Base Layer.Gameover' is unavailable; showing the death menu without it.", this);
+            SetFinalScoreVisible(true);
         }
 
         ConfigureGameOverButtons();
@@ -211,7 +329,11 @@ public class GameUIController : MonoBehaviour
         }
 
         isPaused = true;
-        Time.timeScale = 0f;
+        if (!networkSessionController.IsNetworkSessionActive)
+        {
+            Time.timeScale = 0f;
+        }
+
         pausePanel.SetActive(true);
     }
 
@@ -223,7 +345,11 @@ public class GameUIController : MonoBehaviour
         }
 
         isPaused = false;
-        Time.timeScale = 1f;
+        if (!networkSessionController.IsNetworkSessionActive)
+        {
+            Time.timeScale = 1f;
+        }
+
         pausePanel.SetActive(false);
     }
 
@@ -330,7 +456,9 @@ public class GameUIController : MonoBehaviour
     {
         gameStarted = false;
         isPaused = false;
-        Time.timeScale = 0f;
+        bool networkSessionActive = networkSessionController != null &&
+            networkSessionController.IsNetworkSessionActive;
+        Time.timeScale = networkSessionActive ? 1f : 0f;
         mainMenuPanel.SetActive(true);
         pausePanel.SetActive(false);
         scoreHud.SetActive(false);
@@ -351,12 +479,12 @@ public class GameUIController : MonoBehaviour
         foreach (Button button in panel.GetComponentsInChildren<Button>(true))
         {
             button.onClick.RemoveAllListeners();
-            string buttonName = button.gameObject.name.Replace(" ", string.Empty).Replace("_", string.Empty).ToUpperInvariant();
+            string buttonName = NormalizeButtonName(button.gameObject.name);
             switch (buttonName)
             {
                 case "PLAY":
                 case "HOSTGAME":
-                    button.onClick.AddListener(networkSessionController.StartHost);
+                    button.onClick.AddListener(networkSessionController.StartOrBeginSession);
                     break;
                 case "JOINGAME":
                     button.onClick.AddListener(networkSessionController.JoinHost);
@@ -392,6 +520,11 @@ public class GameUIController : MonoBehaviour
                 visual.Initialize(label, LightText);
             }
         }
+    }
+
+    private static string NormalizeButtonName(string buttonName)
+    {
+        return buttonName.Replace(" ", string.Empty).Replace("_", string.Empty).ToUpperInvariant();
     }
 
     private void ConfigureGameOverButtons()

@@ -1,4 +1,3 @@
-using Unity.Netcode;
 using UnityEngine;
 
 public class ObstacleSpawner : MonoBehaviour
@@ -16,9 +15,11 @@ public class ObstacleSpawner : MonoBehaviour
     private float currentInterval;
     private float spawnTimer;
     private float nextSpawnZ;
+    private System.Random spawnRandom;
 
     private void Start()
     {
+        spawnRandom = new System.Random(GetDeterministicSeed(gameObject.name));
         currentInterval = startInterval;
         spawnTimer = currentInterval;
 
@@ -30,8 +31,7 @@ public class ObstacleSpawner : MonoBehaviour
 
     private void Update()
     {
-        NetworkManager networkManager = NetworkManager.Singleton;
-        if (networkManager != null && networkManager.IsListening && !networkManager.IsServer)
+        if (GameManager.instance == null || !GameManager.instance.IsRunActive)
         {
             return;
         }
@@ -60,9 +60,20 @@ public class ObstacleSpawner : MonoBehaviour
         }
     }
 
+    private static int GetDeterministicSeed(string objectName)
+    {
+        int seed = 17;
+        foreach (char character in objectName)
+        {
+            seed = unchecked(seed * 31 + character);
+        }
+
+        return seed & int.MaxValue;
+    }
+
     private void SpawnObstacle()
     {
-        GameObject prefab = obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)];
+        GameObject prefab = obstaclePrefabs[spawnRandom.Next(obstaclePrefabs.Length)];
 
         float spawnZ = useFixedDistance
             ? nextSpawnZ

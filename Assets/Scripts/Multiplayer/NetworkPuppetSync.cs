@@ -10,6 +10,7 @@ public class NetworkPuppetSync : NetworkBehaviour
     private readonly NetworkVariable<float> distanceTravelled = new(0f);
     private readonly NetworkVariable<float> currentSpeed = new(0f);
     private readonly NetworkVariable<bool> isDead = new(false);
+    private readonly NetworkVariable<bool> isRunStarted = new(false);
 
     private readonly Dictionary<ulong, byte> clientInputMasks = new();
     private PuppetRunner puppetRunner;
@@ -18,6 +19,8 @@ public class NetworkPuppetSync : NetworkBehaviour
     private byte lastSentInputMask;
     private float lastSentHorizontalInput;
     private SpiderFollower spiderFollower;
+
+    public bool IsRunStarted => isRunStarted.Value;
 
     public override void OnNetworkSpawn()
     {
@@ -30,6 +33,7 @@ public class NetworkPuppetSync : NetworkBehaviour
         distanceTravelled.OnValueChanged += OnStateChanged;
         currentSpeed.OnValueChanged += OnStateChanged;
         isDead.OnValueChanged += OnStateChanged;
+        isRunStarted.OnValueChanged += OnRunStartedChanged;
         ApplyReplicatedState();
         OnInputMaskChanged(0, activeInputMask.Value);
 
@@ -48,6 +52,8 @@ public class NetworkPuppetSync : NetworkBehaviour
         {
             sessionController.OnPuppetNetworkSpawned(this);
         }
+
+        ApplyRunStartedState(isRunStarted.Value);
     }
 
     public override void OnNetworkDespawn()
@@ -56,6 +62,7 @@ public class NetworkPuppetSync : NetworkBehaviour
         distanceTravelled.OnValueChanged -= OnStateChanged;
         currentSpeed.OnValueChanged -= OnStateChanged;
         isDead.OnValueChanged -= OnStateChanged;
+        isRunStarted.OnValueChanged -= OnRunStartedChanged;
         NetworkManager.OnClientConnectedCallback -= OnClientConnected;
         NetworkManager.OnClientDisconnectCallback -= OnClientDisconnected;
         puppetRunner.SetNetworkSession(false, true);
@@ -143,8 +150,62 @@ public class NetworkPuppetSync : NetworkBehaviour
         ApplyReplicatedState();
     }
 
+    private void OnRunStartedChanged(bool previousValue, bool newValue)
+    {
+        ApplyRunStartedState(newValue);
+    }
+
+    private void ApplyRunStartedState(bool started)
+    {
+        if (!started)
+        {
+            return;
+        }
+
+        GameManager gameManager = GameManager.instance;
+        if (gameManager == null)
+        {
+            Debug.LogError("Cannot start the networked run because GameManager is missing from the scene.", this);
+            return;
+        }
+
+        gameManager.BeginRun();
+        GameUIController gameUI = FindFirstObjectByType<GameUIController>();
+        if (gameUI != null)
+        {
+            gameUI.StartGame();
+        }
+    }
+
+    public void StartRunOnServer()
+    {
+        if (!IsServer || isRunStarted.Value)
+        {
+            return;
+        }
+
+        GameManager gameManager = GameManager.instance;
+        if (gameManager == null)
+        {
+            Debug.LogError("Cannot start the networked run because GameManager is missing from the scene.", this);
+            return;
+        }
+
+        puppetRunner.PrepareForRun();
+        gameManager.BeginRun();
+        PublishRunnerState();
+        isRunStarted.Value = true;
+        ApplyRunStartedState(true);
+        Debug.Log("Networked run started by the host.", this);
+    }
+
     private void ApplyReplicatedState()
     {
+        if (IsServer)
+        {
+            return;
+        }
+
         puppetRunner.ApplyNetworkState(distanceTravelled.Value, currentSpeed.Value, isDead.Value);
     }
 

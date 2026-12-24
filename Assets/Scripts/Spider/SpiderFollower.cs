@@ -86,14 +86,16 @@ public class SpiderFollower : MonoBehaviour
 
         transform.position = Vector3.Lerp(transform.position, targetPosition, followSpeed * Time.deltaTime);
 
-        // Calcula la velocidad real de movimiento de la araña.
         float movementSpeed = Time.deltaTime > 0f
             ? Vector3.Distance(previousPosition, transform.position) / Time.deltaTime
             : 0f;
+        float animationSpeed = puppetRunner != null
+            ? puppetRunner.CurrentSpeed
+            : movementSpeed;
 
         if (_animator != null)
         {
-            _animator.speed = movementSpeed * animatorSpeedMultiplier;
+            _animator.speed = animationSpeed * animatorSpeedMultiplier;
         }
 
         Vector3 pull = GetLimbsAverageOffset() - neutralOffset;

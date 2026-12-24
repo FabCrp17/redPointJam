@@ -20121,7 +20121,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c609a1a7991e26c43abb9de11457dd85, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -8
+      value: -10
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c609a1a7991e26c43abb9de11457dd85, type: 3}
       propertyPath: m_LocalRotation.w
@@ -20231,10 +20231,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAI
   player: {fileID: 732056896}
   puppetRunner: {fileID: 1583916931}
-  speedMultiplier: 0.8
-  maxDistance: 10
-  extraAcceleration: 3
-  maxExtraSpeed: 10
+  speedMultiplier: 1
+  catchUpPerSpeedLost: 1.5
+  catchUpDecay: 1.5
+  maxExtraSpeed: 4
 --- !u!136 &2061670634
 CapsuleCollider:
   m_ObjectHideFlags: 0

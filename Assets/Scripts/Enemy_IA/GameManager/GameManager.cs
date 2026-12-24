@@ -11,11 +11,12 @@ public class GameManager : MonoBehaviour
     public GameObject hud;
 
     private bool gameEnded = false;
+    public bool IsRunActive { get; private set; }
 
     void Awake()
     {
-        // Configuramos el Singleton.
         instance = this;
+        IsRunActive = false;
     }
 
     void Start()
@@ -23,12 +24,13 @@ public class GameManager : MonoBehaviour
         if (gameOverPanel != null)
             gameOverPanel.SetActive(false);
         if (hud != null)
-            hud.SetActive(true);
+            hud.SetActive(false);
     }
 
     public void BeginRun()
     {
         gameEnded = false;
+        IsRunActive = true;
         Time.timeScale = 1f;
 
         if (gameOverPanel != null)
@@ -37,12 +39,18 @@ public class GameManager : MonoBehaviour
             hud.SetActive(true);
     }
 
+    public void StopRun()
+    {
+        IsRunActive = false;
+    }
+
     public void GameOver()
     {
         if (gameEnded)
             return;
 
         gameEnded = true;
+        StopRun();
 
         if (gameOverPanel != null)
             gameOverPanel.SetActive(true);

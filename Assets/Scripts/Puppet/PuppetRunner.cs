@@ -31,6 +31,7 @@ public class PuppetRunner : MonoBehaviour
     private bool isFrontCameraActive;
     private bool networkSessionActive;
     private bool networkServerAuthority;
+    private NetworkPuppetSync networkPuppetSync;
 
     [Header("Ragdoll References")]
     [SerializeField] private Transform ragdollRoot;
@@ -53,6 +54,7 @@ public class PuppetRunner : MonoBehaviour
     private void Awake()
     {
         body = GetComponent<Rigidbody>();
+        networkPuppetSync = GetComponent<NetworkPuppetSync>();
         body.isKinematic = true;
         body.useGravity = false;
         body.interpolation = RigidbodyInterpolation.Interpolate;
@@ -92,7 +94,32 @@ public class PuppetRunner : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if ((networkSessionActive && !networkServerAuthority) || IsDead)
+        if (networkPuppetSync != null && networkPuppetSync.IsSpawned)
+        {
+            if (!networkPuppetSync.IsServer || !networkPuppetSync.IsRunStarted)
+            {
+                return;
+            }
+
+            if (GameManager.instance == null)
+            {
+                Debug.LogError("The networked run started, but GameManager is missing.", this);
+                return;
+            }
+
+            if (!IsDead && (!GameManager.instance.IsRunActive || Time.timeScale <= 0f))
+            {
+                Debug.LogWarning("Restoring the active networked run after a stale local pause state.", this);
+                GameManager.instance.BeginRun();
+            }
+        }
+        else if (networkSessionActive || GameManager.instance == null ||
+                 !GameManager.instance.IsRunActive)
+        {
+            return;
+        }
+
+        if (IsDead)
         {
             return;
         }
@@ -125,6 +152,22 @@ public class PuppetRunner : MonoBehaviour
         {
             pendingLateralMovement += distance;
         }
+    }
+
+    public void PrepareForRun()
+    {
+        if (networkSessionActive && !networkServerAuthority)
+        {
+            return;
+        }
+
+        IsDead = false;
+        CurrentSpeed = startSpeed;
+        BaseSpeed = startSpeed;
+        DistanceTravelled = 0f;
+        speedRestoreTimer = 0f;
+        pendingLateralMovement = 0f;
+        limbObstacleContacts.Clear();
     }
 
     public void ApplyLimbHit()
@@ -192,7 +235,16 @@ public class PuppetRunner : MonoBehaviour
                 ragdollPart.useGravity = true;
             }
         }
+
         Debug.Log("Puppet is dead.", this);
+        if (GameManager.instance != null)
+        {
+            GameManager.instance.GameOver();
+        }
+        else
+        {
+            Debug.LogError("Puppet died, but GameManager is missing; the game-over screen cannot be shown.", this);
+        }
     }
 
     private void ConfigureCamera()
